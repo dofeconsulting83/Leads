@@ -103,6 +103,7 @@ var INIT_COMPANIES = [
 ];
 var PAGE_SIZE = 20;
 
+function splitPhone(n){var raw=String(n||"").trim();if(!raw)return{mobile:null,phone:null};var d=raw.replace(/[^\d+]/g,"");var norm=d.replace(/^\+33|^0033/,"0");var isMob=/^0[67]\d{8}$/.test(norm);return isMob?{mobile:raw,phone:null}:{mobile:null,phone:raw};}
 function rowToLead(r) { return { id:r.id, companyId:r.company_id, firstName:r.first_name, lastName:r.last_name, email:r.email, phone:r.phone, address:r.address, city:r.city, zip:r.zip, message:r.message, campaign:r.campaign, importedAt:r.imported_at, importId:r.import_id||null, importLabel:r.import_label||null, status:r.status||"nouveau", note:r.note||"", source:r.source||"" }; }
 function leadToRow(l) { return { id:l.id, company_id:l.companyId, first_name:l.firstName, last_name:l.lastName, email:l.email, phone:l.phone, address:l.address, city:l.city, zip:l.zip, message:l.message, campaign:l.campaign, imported_at:l.importedAt, import_id:l.importId||null, import_label:l.importLabel||null, status:l.status||"nouveau", note:l.note||"", source:l.source||"" }; }
 function rowToCompany(r) { return { id:r.id, name:r.name, network:r.network, login:r.login, email:r.email||"" }; }
@@ -1119,7 +1120,7 @@ async function findContactForLead(company,lead){
 async function ensureContactFromLead(company,lead,author){
   var ex=await findContactForLead(company,lead);
   if(ex)return {contact:ex,created:false};
-  var row={id:newId("ct"),company_id:company.id,lead_id:lead.id,first_name:lead.firstName||null,last_name:lead.lastName||null,email:lead.email?String(lead.email).trim().toLowerCase():null,phone:lead.phone||null,address:lead.address||null,postal_code:lead.zip||null,city:lead.city||null,country:"France",type:"prospect",origin:lead.source||null,notes:lead.message?("Demande initiale : "+lead.message):null,created_by:author||""};
+  var row={id:newId("ct"),company_id:company.id,lead_id:lead.id,first_name:lead.firstName||null,last_name:lead.lastName||null,email:lead.email?String(lead.email).trim().toLowerCase():null,mobile:splitPhone(lead.phone).mobile,phone:splitPhone(lead.phone).phone,address:lead.address||null,postal_code:lead.zip||null,city:lead.city||null,country:"France",type:"prospect",origin:lead.source||null,notes:lead.message?("Demande initiale : "+lead.message):null,created_by:author||""};
   await dbInsertOne("contacts",row);
   await logActivity(company,author,row.id,null,"contact.created","Contact créé depuis un lead"+(lead.source?" ("+lead.source+")":""),{lead_id:lead.id,campaign:lead.campaign||null});
   return {contact:Object.assign({created_at:new Date().toISOString(),updated_at:new Date().toISOString()},row),created:true};
@@ -1190,7 +1191,7 @@ function NewContactForm(props){
       if(f.email.trim()){var r=await dbSelect("contacts","company_id=eq."+company.id+"&email=ilike."+encodeURIComponent(f.email.trim()));if(r.length)dup=r[0];}
       if(!dup&&f.phone.trim()){var r2=await dbSelect("contacts","company_id=eq."+company.id+"&phone=eq."+encodeURIComponent(f.phone.trim()));if(r2.length)dup=r2[0];}
       if(dup){setMsg("Ce contact existe déjà : "+contactName(dup)+" (même e-mail ou téléphone).");setBusy(false);return;}
-      var row={id:newId("ct"),company_id:company.id,civility:f.civility||null,first_name:f.first_name.trim()||null,last_name:f.last_name.trim()||null,email:f.email.trim().toLowerCase()||null,phone:f.phone.trim()||null,city:f.city.trim()||null,postal_code:f.postal_code.trim()||null,country:"France",type:f.type,origin:f.origin||"Saisie manuelle",is_b2b:!!f.is_b2b,company_name:f.is_b2b?(f.company_name.trim()||null):null,siret:f.is_b2b?(f.siret.trim()||null):null,vat_number:f.is_b2b?(f.vat_number.trim()||null):null,created_by:author||""};
+      var row={id:newId("ct"),company_id:company.id,civility:f.civility||null,first_name:f.first_name.trim()||null,last_name:f.last_name.trim()||null,email:f.email.trim().toLowerCase()||null,mobile:splitPhone(f.phone).mobile,phone:splitPhone(f.phone).phone,city:f.city.trim()||null,postal_code:f.postal_code.trim()||null,country:"France",type:f.type,origin:f.origin||"Saisie manuelle",is_b2b:!!f.is_b2b,company_name:f.is_b2b?(f.company_name.trim()||null):null,siret:f.is_b2b?(f.siret.trim()||null):null,vat_number:f.is_b2b?(f.vat_number.trim()||null):null,created_by:author||""};
       await dbInsertOne("contacts",row);
       await logActivity(company,author,row.id,null,"contact.created","Contact créé manuellement",null);
       props.onCreated(Object.assign({created_at:new Date().toISOString(),updated_at:new Date().toISOString()},row));
@@ -1587,10 +1588,15 @@ function dw(k){var F=DOC_F;var m={One:F?"Feuille de chantier":"Diagnostic",one:F
 var STAGE_LABELS={};
 function setStageLabels(o){STAGE_LABELS=o||{};}
 var DEFAULT_SERVICES={
-  humidite:["Traitement des remontées capillaires","Traitement du salpêtre","Traitement des infiltrations","Étanchéité des murs enterrés","Drainage périphérique","Ventilation / VMC","Traitement des moisissures"],
+  humidite:["Traitement des remontées capillaires","Traitement du salpêtre","Traitement des infiltrations","Étanchéité des murs enterrés","Drainage périphérique","Système de ventilation / VMC / VMI","Traitement des moisissures","Étanchéité toit-terrasse","Assèchement des murs intérieurs","Imperméabilisation des murs","Traitement fongicide","Hydrofuge de façade","Rejointoiement de brique"],
   renovation:["Isolation des combles","Isolation des murs","Rénovation de toiture","Ravalement de façade","Menuiseries","Plomberie / chauffage","Rénovation intérieure"]
 };
-function servicesOf(settings,company){return (settings&&settings.services&&settings.services.length)?settings.services:(DEFAULT_SERVICES[company.network]||[]);}
+function servicesOf(settings,company){
+  var def=DEFAULT_SERVICES[company.network]||[];
+  if(!(settings&&settings.services&&settings.services.length))return def;
+  var l=settings.services.map(function(x){return x==="Ventilation / VMC"?"Système de ventilation / VMC / VMI":x;});
+  if(company.network==="humidite"&&l.indexOf("Hydrofuge de façade")<0&&l.indexOf("Étanchéité toit-terrasse")<0){["Étanchéité toit-terrasse","Assèchement des murs intérieurs","Imperméabilisation des murs","Traitement fongicide","Hydrofuge de façade","Rejointoiement de brique"].forEach(function(x){if(l.indexOf(x)<0)l.push(x);});}
+  return l;}
 function servicesToValue(sel,otherOn,otherTxt){var r=sel.slice();if(otherOn&&otherTxt.trim())r.push(otherTxt.trim());return r;}
 
 function ServicePicker(props){
