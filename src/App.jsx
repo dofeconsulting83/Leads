@@ -1384,9 +1384,8 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
           (c.address||c.city)&&React.createElement("span",null,"📍 "+[c.address,c.postal_code,c.city].filter(Boolean).join(", "))),
         React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}},[
           c.rdv_at?"📅 RDV : "+fmtDT(c.rdv_at):null,
-          (Array.isArray(c.services)&&c.services.length)?"🛠️ "+c.services.join(", "):null,
-          c.origin?"🔎 "+c.origin:null,
-          dlist&&dlist.length?"🩺 Dernier : "+(dlist[0].label||dw("One"))+" ("+(dlist[0].status==="valide"?"validé":"brouillon")+")":null
+          
+          c.origin?"🔎 "+c.origin:null
         ].filter(Boolean).map(function(t,i){return React.createElement("span",{key:i,style:{fontSize:12,padding:"3px 10px",borderRadius:999,background:"#f3f6fa",color:"#4a5565"}},t);}))),
       React.createElement("div",{style:{flex:"0 1 210px"}},React.createElement("div",{style:{fontSize:11,color:"#6b7684",textTransform:"uppercase",letterSpacing:.3,marginBottom:6}},"Statut du contact"),React.createElement("div",null,cStatusPill(c.status||"a_contacter",true),React.createElement("div",{style:{fontSize:11,color:"#9aa4b2",marginTop:5}},"Mis à jour automatiquement"))),
       React.createElement("div",{style:{flex:"0 1 210px"}},React.createElement("div",{style:{fontSize:11,color:"#6b7684",textTransform:"uppercase",letterSpacing:.3,marginBottom:6}},"Commercial attribué"),React.createElement("select",{value:c.assigned_to||"",onChange:function(e){assignTo(e.target.value);},style:{width:"100%",padding:"8px 10px",borderRadius:9,border:"1px solid #d9e0ea",fontSize:13.5,background:"#fff"}},React.createElement("option",{value:""},"Non attribué"),comms.map(function(m){return React.createElement("option",{key:m.id,value:m.id},m.nom||m.login||m.id);}))),
@@ -1547,8 +1546,9 @@ function DiagnosticsTab(props){setDocNet((props.company||{}).network);
   useEffect(function(){load();},[c.id]);
   var card={background:"#fff",borderRadius:16,border:"1px solid #eef1f6",boxShadow:"0 2px 12px rgba(20,40,80,.06)",padding:18,marginBottom:12};
   async function create(){
+    if(!label.trim()){setMsg("Renseignez l'intitulé (obligatoire) avant de créer "+(DOC_F?"la feuille de chantier":"le diagnostic")+".");return;}
     if(!tid){setMsg("Choisissez le modèle de "+dw("one")+".");return;}
-    var row={id:newId("dg"),company_id:company.id,contact_id:c.id,project_id:null,template_id:tid,label:label.trim()||null,kind:"humain",answers:{},status:"brouillon",tech_author:author||"",created_by:author||""};
+    var row={id:newId("dg"),company_id:company.id,contact_id:c.id,project_id:null,template_id:tid,label:label.trim(),kind:"humain",answers:{},status:"brouillon",tech_author:author||"",created_by:author||""};
     try{await dbInsertOne("diagnostics",row);await logActivity(company,author,c.id,null,"diagnostic.created",dw("One")+" "+dw("cree"),null);if(props.onStatus)await props.onStatus("diag_en_cours",dw("one")+" créé");await load();setOpen(row.id);setMsg(null);setLabel("");}catch(e){setMsg(e.message);}
   }
   if(list===null)return React.createElement("div",{style:{padding:30,textAlign:"center",color:"#6b7684"}},"Chargement…");
@@ -1556,7 +1556,7 @@ function DiagnosticsTab(props){setDocNet((props.company||{}).network);
   return React.createElement("div",null,
     msg&&React.createElement("div",{style:{padding:"9px 12px",borderRadius:10,background:"#FDECEC",color:"#9B2C2C",fontSize:13,marginBottom:10}},msg),
     React.createElement("div",{style:Object.assign({},card,{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"})},
-      React.createElement("input",{value:label,onChange:function(e){setLabel(e.target.value);},placeholder:(DOC_F?"Intitulé (ex : toiture maison, façade nord)":"Problème diagnostiqué (ex : remontées capillaires, salon)"),style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 260px"}}),
+      React.createElement("input",{value:label,onChange:function(e){setLabel(e.target.value);},placeholder:(DOC_F?"Intitulé obligatoire (ex : toiture maison, façade nord)":"Problème diagnostiqué (ex : remontées capillaires, salon)"),style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 260px"}}),
       tpls.length>1&&React.createElement("select",{value:tid,onChange:function(e){setTid(e.target.value);},style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 220px"}},React.createElement("option",{value:""},"Modèle de "+dw("one")+"…"),tpls.map(function(t){return React.createElement("option",{key:t.id,value:t.id},t.title);})),
       React.createElement("button",{onClick:create,style:{padding:"10px 18px",borderRadius:10,border:"none",background:net.color,color:"#fff",fontWeight:600,cursor:"pointer"}},"+ "+dw("nouveau"))),
     nIa>0&&React.createElement("div",{style:{display:"flex",gap:6,marginBottom:10}},[["tous","Tous ("+list.length+")"],["humain","🧑‍🔧 Technicien ("+(list.length-nIa)+")"],["ia","🤖 IA ("+nIa+")"]].map(function(v){var on=kf===v[0];return React.createElement("button",{key:v[0],onClick:function(){setKf(v[0]);},style:{padding:"5px 13px",borderRadius:999,border:"1px solid "+(on?net.color:"#e3e8ef"),background:on?net.light:"#fff",color:on?net.color:"#4a5565",fontSize:12.5,fontWeight:on?700:500,cursor:"pointer"}},v[1]);})),
