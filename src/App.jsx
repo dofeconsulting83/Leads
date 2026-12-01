@@ -1414,8 +1414,6 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
             React.createElement("div",{style:{display:"flex",gap:8,marginTop:12}},React.createElement("button",{onClick:function(){setEdit(false);},style:{padding:"9px 16px",borderRadius:10,border:"1px solid #d9e0ea",background:"#fff",cursor:"pointer"}},"Annuler"),React.createElement("button",{onClick:saveEdit,disabled:busy,style:{padding:"9px 20px",borderRadius:10,border:"none",background:net.color,color:"#fff",fontWeight:600,cursor:"pointer"}},busy?"…":"Enregistrer")))
           :React.createElement("div",null,CONTACT_FIELDS.filter(function(p){return p[2]!=="b2b"||c.is_b2b;}).map(function(p){return infoRow(p[0],p[1]);}))),
       React.createElement("div",{style:{display:"flex",flexDirection:"column",gap:16}},
-        React.createElement("div",{style:card},React.createElement("b",{style:{fontSize:15,display:"block",marginBottom:10}},"Projets"),
-          projects===null?"Chargement…":projects.length===0?React.createElement("div",{style:{color:"#9aa4b2",fontSize:13}},"Aucun projet pour ce contact."):projects.slice(0,3).map(function(p){return React.createElement("div",{key:p.id,onClick:function(){setTab("projects");setOpenP(p.id);},style:{padding:"9px 0",borderBottom:"1px solid #f3f5f9",cursor:"pointer"}},React.createElement("div",{style:{fontWeight:600,fontSize:14}},p.title),React.createElement("div",{style:{fontSize:12,color:"#6b7684"}},(p.reference||"")+" · "+stageLabel(p.stage)));})),
         React.createElement("div",{style:card},React.createElement("b",{style:{fontSize:15,display:"block",marginBottom:10}},"Notes internes"),
           React.createElement("textarea",{value:note,onChange:function(e){setNote(e.target.value);},rows:4,placeholder:"Informations utiles sur ce contact…",style:Object.assign({},inp,{resize:"vertical",fontFamily:"inherit"})}),
           React.createElement("div",{style:{textAlign:"right",marginTop:8}},React.createElement("button",{onClick:saveNote,disabled:noteBusy||note===(c.notes||""),style:{padding:"8px 18px",borderRadius:10,border:"none",background:note===(c.notes||"")?"#c9d4e2":net.color,color:"#fff",fontWeight:600,cursor:"pointer"}},"Enregistrer"))),
@@ -1579,7 +1577,7 @@ function DiagnosticCard(props){setDocNet((props.company||{}).network);
       if(!pdf||pdf.length>4200000)throw new Error("Rapport trop volumineux pour l'envoi par e-mail ("+Math.round((pdf||"").length*0.75/1048576*10)/10+" Mo). Réduisez le nombre de photos ou utilisez Imprimer PDF.");
       await apiPost("/api/send-diagnostic",{to:mail.to.trim(),toName:contactName(props.contact),subject:mail.subject,message:mail.message,pdfBase64:pdf,pdfName:(DOC_F?"Feuille-de-chantier-":"Rapport-diagnostic-")+((d.label||"diagnostic").replace(/[^A-Za-z0-9]+/g,"-").slice(0,40))+".pdf",companyId:company.id,companyName:company.name,diagnosticId:d.id});
       await logActivity(company,author,d.contact_id,d.project_id,"diagnostic.emailed",dw("rapport")+" envoyé"+(DOC_F?"e":"")+" à "+mail.to.trim(),null);
-      var dest=mail.to.trim();if(props.onStatus)await props.onStatus("diag_envoye","rapport envoyé");setMail(null);setM("Rapport envoyé à "+dest+".");}
+      try{await dbUpdate("diagnostics","id=eq."+d.id,{sent_at:new Date().toISOString()});}catch(e2){}var dest=mail.to.trim();if(props.onStatus)await props.onStatus("diag_envoye","rapport envoyé");setMail(null);setM("Rapport envoyé à "+dest+".");}
     catch(e){setM("Erreur : "+e.message);}
     setSending(false);
   }
@@ -1601,7 +1599,7 @@ function DiagnosticCard(props){setDocNet((props.company||{}).network);
   var TF=tpl&&tpl.auto?[["tech_rooms","Zones concernées (récupérées automatiquement)",2],["tech_causes","Causes identifiées ou suspectées (modifiable)",4],["tech_conclusion","Conclusion du technicien",4],["tech_works","Préconisations / travaux (récupérées des rubriques 4 à 8, modifiables)",5]]:[["tech_observations","Observations générales",3],["tech_rooms","Pièces / zones concernées",2],["tech_causes","Causes identifiées (confirmées par le technicien)",3],["tech_conclusion","Conclusion du technicien",3],["tech_works","Préconisations / travaux",3]];
   async function save(extra,act){
     setBusy(true);setM(null);
-    var patch={tech_observations:f.tech_observations||null,tech_rooms:eff("tech_rooms")||null,tech_causes:eff("tech_causes")||null,tech_conclusion:f.tech_conclusion||null,tech_works:eff("tech_works")||null,tech_humidity_pct:f.tech_humidity_pct===""||f.tech_humidity_pct==null?null:Number(f.tech_humidity_pct),answers:f.answers,tech_author:d.tech_author||author,updated_at:new Date().toISOString()};
+    var patch={tech_observations:f.tech_observations||null,tech_rooms:eff("tech_rooms")||null,tech_causes:eff("tech_causes")||null,tech_conclusion:f.tech_conclusion||null,tech_works:eff("tech_works")||null,tech_humidity_pct:f.tech_humidity_pct===""||f.tech_humidity_pct==null?null:Number(f.tech_humidity_pct),answers:f.answers,label:(f.label||"").trim()||d.label||null,tech_author:d.tech_author||author,updated_at:new Date().toISOString()};
     Object.assign(patch,extra||{});
     try{await dbUpdate("diagnostics","id=eq."+d.id,patch);await logActivity(company,author,d.contact_id,d.project_id,"diagnostic.updated",act||dw("One")+" "+dw("enr"),null);setM("Enregistré.");if(props.onStatus&&extra&&extra.status==="valide")await props.onStatus("diag_valide",dw("one")+" "+dw("valide"));if(props.onStatus&&extra&&extra.status==="brouillon")await props.onStatus("diag_en_cours",dw("one")+" rouvert");await props.onSaved();}catch(e){setM("Erreur : "+e.message);}
     setBusy(false);
@@ -1620,8 +1618,8 @@ function DiagnosticCard(props){setDocNet((props.company||{}).network);
     React.createElement("div",{onClick:props.onToggle,style:{display:"flex",justifyContent:"space-between",gap:10,cursor:"pointer",flexWrap:"wrap"}},
       React.createElement("div",{style:{flex:"1 1 320px",minWidth:0}},
         React.createElement("div",{style:{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:4}},
-          React.createElement("span",{style:{fontSize:11.5,fontWeight:700,padding:"2px 10px",borderRadius:999,background:isIA?"#EEE9FD":net.light,color:isIA?"#5B3FC4":net.color}},isIA?"🤖 Diagnostic IA":"🧑‍🔧 "+(DOC_F?"Feuille de chantier":"Diagnostic technicien")),
-          tpl&&React.createElement("span",{style:{fontSize:11.5,color:"#6b7684"}},tpl.title)),
+          React.createElement("span",{style:{fontSize:11.5,fontWeight:700,padding:"2px 10px",borderRadius:999,background:isIA?"#EEE9FD":net.light,color:isIA?"#5B3FC4":net.color}},isIA?"🤖 Diagnostic IA":"🧑‍🔧 "+(tpl?tpl.title:(DOC_F?"Feuille de chantier":"Diagnostic"))),
+          null),
         React.createElement("div",{style:{fontWeight:700,fontSize:15}},d.label||(tpl?tpl.title:dw("One"))),
         React.createElement("div",{style:{fontSize:12.5,color:"#6b7684"}},"Créé le "+fmtDT(d.created_at)+(props.commercial?" · Commercial : "+props.commercial:(d.tech_author?" · "+d.tech_author:""))),
         !props.open&&React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}},pre.map(function(t,i){return React.createElement("span",{key:i,style:{fontSize:12,padding:"3px 10px",borderRadius:8,background:"#f3f6fa",color:"#4a5565",maxWidth:"100%"}},t);}))),
@@ -1633,6 +1631,7 @@ function DiagnosticCard(props){setDocNet((props.company||{}).network);
     props.open&&view==="form"&&React.createElement("div",{style:{marginTop:14}},
       React.createElement("div",{style:{border:"1px solid "+net.color,borderRadius:12,padding:14,marginBottom:14}},
         React.createElement("div",{style:{fontWeight:700,color:net.color,marginBottom:10,fontSize:13.5}},"🧑‍🔧 Partie technicien (saisie humaine)"),
+        React.createElement("div",{style:{marginBottom:12}},React.createElement("div",{style:{fontSize:11,color:"#6b7684",marginBottom:3,textTransform:"uppercase",letterSpacing:.3}},"Intitulé"+(d.sent_at?" (verrouillé : déjà envoyé)":"")),React.createElement("input",{value:f.label||"",disabled:!!d.sent_at,onChange:function(e){set("label",e.target.value);},placeholder:tpl?tpl.title:"",style:{width:"100%",boxSizing:"border-box",padding:"9px 11px",borderRadius:10,border:"1px solid #d9e0ea",fontSize:13.5,fontFamily:"inherit",background:d.sent_at?"#f5f7fa":"#fff"}})),
         React.createElement("div",{style:{fontSize:12,color:"#6b7684",background:"#f8fafc",borderRadius:8,padding:"8px 10px",marginBottom:12}},"Une observation visuelle n'est pas une mesure ni une cause confirmée : utilisez « Non vérifié » tant que ce n'est pas contrôlé."),
         tpl&&(function(){var acc=!!tpl.accordion,groups=[];tpl.sections.forEach(function(sec){if(acc&&(tpl.synthSecs||["l"]).indexOf(sec.id)>=0)return;if(sec.sub&&groups.length)groups[groups.length-1].subs.push(sec);else groups.push({main:sec,subs:[]});});
           function part(sec,sub){var ttl=sub?sec.title:(tpl.accordion?sec.inner:sec.title);return React.createElement("div",{key:sec.id,style:sub?(sec.plain?{marginTop:14,paddingTop:10,borderTop:"1px solid #eef1f6"}:{background:"#EAF3FF",borderRadius:10,padding:"10px 12px",marginTop:12}):{}},
