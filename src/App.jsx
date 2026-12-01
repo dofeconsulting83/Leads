@@ -1016,7 +1016,14 @@ function SideNav(props){
     props.open&&React.createElement("div",{className:"dl-ov",onClick:props.onClose}),
     React.createElement("aside",{className:"dl-side"+(props.open?" open":"")},
       React.createElement("div",{style:{background:"#fff",borderRadius:12,padding:"8px 12px",marginBottom:22,textAlign:"center"}},React.createElement("img",{src:LOGO_SRC,alt:"Dofelink",style:{height:34,maxWidth:"100%"}})),
-      React.createElement("div",{style:{flex:1,overflowY:"auto"}},props.items.map(function(t){return React.createElement("button",{key:t[0],className:"dl-nav"+(props.active===t[0]?" on":""),onClick:function(){props.onChange(t[0]);props.onClose();}},React.createElement("span",{style:{fontSize:16,width:20,textAlign:"center"}},t[1]),t[2]);})),
+      React.createElement("div",{style:{flex:1,overflowY:"auto"}},
+        props.items.filter(function(t){return t[0]==="contacts";}).map(function(t){var on=props.active===t[0];return React.createElement("div",{key:"crm",style:{marginBottom:18}},
+          React.createElement("div",{style:{fontSize:10.5,letterSpacing:1,textTransform:"uppercase",color:"#8fb4e8",margin:"0 4px 7px",fontWeight:700}},"Outil de suivi"),
+          React.createElement("button",{onClick:function(){props.onChange(t[0]);props.onClose();},style:{width:"100%",display:"flex",alignItems:"center",gap:12,padding:"14px 14px",border:on?"2px solid #fff":"2px solid transparent",borderRadius:14,cursor:"pointer",textAlign:"left",color:"#fff",background:"linear-gradient(135deg,#2f7fd6,#1a56a6)",boxShadow:on?"0 6px 18px rgba(47,127,214,.55)":"0 4px 12px rgba(0,0,0,.28)"}},
+            React.createElement("span",{style:{fontSize:24,lineHeight:1}},"🩺"),
+            React.createElement("span",{style:{display:"flex",flexDirection:"column"}},React.createElement("span",{style:{fontWeight:700,fontSize:15}},"Contacts & diagnostics"),React.createElement("span",{style:{fontSize:11.5,opacity:.85,marginTop:2}},"Fiches clients, rendez-vous, rapports"))));}),
+        React.createElement("div",{style:{fontSize:10.5,letterSpacing:1,textTransform:"uppercase",color:"#7f93ad",margin:"0 4px 6px",fontWeight:700}},"Plateforme"),
+        props.items.filter(function(t){return t[0]!=="contacts";}).map(function(t){return React.createElement("button",{key:t[0],className:"dl-nav"+(props.active===t[0]?" on":""),onClick:function(){props.onChange(t[0]);props.onClose();}},React.createElement("span",{style:{fontSize:16,width:20,textAlign:"center"}},t[1]),t[2]);})),
       React.createElement("div",{style:{fontSize:11,color:"#7f93ad",textAlign:"center",paddingTop:12}},"Dofelink · by DOFE Consulting")));
 }
 
@@ -2003,7 +2010,7 @@ function CompanyView(props){
   var pill=function(active,color,bg){return{padding:"7px 15px",borderRadius:999,border:"1px solid "+(active?color:"#e3e8ef"),background:active?bg:"#fff",color:active?color:"#5b6573",fontSize:13,cursor:"pointer",fontWeight:active?600:400,transition:"all .15s"};};
   var ghost={padding:"8px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff",cursor:"pointer",fontSize:13,color:"#4a5565",fontWeight:500};
   var initials=company.name.replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase();
-  var navItems=[["dashboard","🏠","Tableau de bord"],["leads","👥","Mes leads"],["ca","💶","CA Facturé"],["contacts","📇","Contacts"],["stats","📊","Source de contacts"]];
+  var navItems=[["dashboard","🏠","Tableau de bord"],["leads","👥","Mes leads"],["ca","💶","CA Facturé"],["contacts","🩺","Contacts & diagnostics"],["stats","📊","Source de contacts"]];
   var curNav=navItems.find(function(t){return t[0]===activeTab;})||navItems[0];
   var ghost2={padding:"8px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff",cursor:"pointer",fontSize:13,color:"#4a5565",fontWeight:500};
   return React.createElement("div",{style:{minHeight:"100vh",display:"flex",background:"linear-gradient(180deg,#eef3fa 0%,#f7f9fc 40%)",fontSize:14,color:"#1a2433"}},
@@ -2663,7 +2670,7 @@ function makeSubAdminView(companyId,companyName,network,tableName,dbTable){
     }
     async function saveLeadUpdate(id,status,note){await dbUpdate("leads","id=eq."+id,{status:status,note:note});setLeads(function(prev){return prev.map(function(l){return l.id===id?Object.assign({},l,{status:status,note:note}):l;});});}
     if(loading)return React.createElement("div",{style:{padding:40,textAlign:"center"}},"Chargement…");
-    var navItems=[["dashboard","🏠","Tableau de bord"],["leads","👥","Leads"],["ca","💶","CA Facturé"],["contacts","📇","Contacts"],["stats","📊","Source de contacts"],["commerciaux","🧑‍💼","Commerciaux"]];
+    var navItems=[["dashboard","🏠","Tableau de bord"],["leads","👥","Leads"],["ca","💶","CA Facturé"],["contacts","🩺","Contacts & diagnostics"],["stats","📊","Source de contacts"],["commerciaux","🧑‍💼","Commerciaux"]];
     var coObj={id:companyId,name:companyName,network:network};
     async function convertLead(l){try{var r=await ensureContactFromLead(coObj,l,companyName+" (admin)");setPanel(null);setOpenContact(r.contact.id);setTab("contacts");}catch(e){alert("Erreur : "+e.message);}}
     var ghost2={padding:"8px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff",cursor:"pointer",fontSize:13,color:"#4a5565",fontWeight:500};
@@ -2747,7 +2754,7 @@ function makeSubCommercialView(companyId,companyName,network,dbTable){
     var counts=useMemo(function(){var r={tous:myLeads.filter(function(l){return l.status!=="spam";}).length};STATUSES.forEach(function(s){r[s.key]=myLeads.filter(function(l){return l.status===s.key;}).length;});return r;},[myLeads]);
     var paginated=shown.slice((page-1)*PAGE_SIZE,page*PAGE_SIZE);
     async function saveLeadUpdate(id,status,note){await dbUpdate("leads","id=eq."+id,{status:status,note:note});setLeads(function(prev){return prev.map(function(l){return l.id===id?Object.assign({},l,{status:status,note:note}):l;});});}
-    var navItems=[["dashboard","🏠","Tableau de bord"],["leads","👥","Mes leads"],["contacts","📇","Contacts"]];
+    var navItems=[["dashboard","🏠","Tableau de bord"],["leads","👥","Mes leads"],["contacts","🩺","Contacts & diagnostics"]];
     var coObj={id:companyId,name:companyName,network:network};
     async function convertLead(l){try{var r=await ensureContactFromLead(coObj,l,commercial.nom);setPanel(null);setOpenContact(r.contact.id);setCtab("contacts");}catch(e){alert("Erreur : "+e.message);}}
     var ghost2={padding:"8px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff",cursor:"pointer",fontSize:13,color:"#4a5565",fontWeight:500};
