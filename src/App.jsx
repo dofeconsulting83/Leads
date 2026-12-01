@@ -1241,9 +1241,11 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
   var [tab,setTab]=useState("overview"),[edit,setEdit]=useState(false),[form,setForm]=useState(c),[busy,setBusy]=useState(false),[msg,setMsg]=useState(null);
   var [projects,setProjects]=useState(null),[acts,setActs]=useState(null),[actF,setActF]=useState("tout"),[comment,setComment]=useState("");
   var [np,setNp]=useState(null),[editP,setEditP]=useState(null),[openP,setOpenP]=useState(null),[note,setNote]=useState(c.notes||""),[noteBusy,setNoteBusy]=useState(false);
+  var [dlist,setDlist]=useState(null);
+  function loadD(){return dbSelect("diagnostics","contact_id=eq."+c.id+"&order=created_at.desc").then(setDlist).catch(function(){setDlist([]);});}
   function loadP(){return dbSelect("projects","contact_id=eq."+c.id+"&order=created_at.desc").then(setProjects).catch(function(e){setProjects([]);setMsg({t:"err",x:e.message});});}
   function loadA(){return dbSelect("activities","contact_id=eq."+c.id+"&order=created_at.desc").then(setActs).catch(function(){setActs([]);});}
-  useEffect(function(){loadP();loadA();},[c.id]);
+  useEffect(function(){loadP();loadA();loadD();},[c.id]);
   useEffect(function(){if(tab==="history"||tab==="overview")loadA();},[tab]);
   var card={background:"#fff",borderRadius:16,border:"1px solid #eef1f6",boxShadow:"0 2px 12px rgba(20,40,80,.06)",padding:18};
   var inp={padding:"8px 10px",borderRadius:9,border:"1px solid #d9e0ea",fontSize:13.5,width:"100%",boxSizing:"border-box"};
@@ -1263,6 +1265,17 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
   }
   var [comms,setComms]=useState([]);
   useEffect(function(){var t=COMM_TABLES[company.id];if(t)dbSelect(t,"order=created_at.asc").then(function(r){setComms(r||[]);}).catch(function(){});},[company.id]);
+  async function saveFollow(patch,note){
+    try{patch.updated_at=new Date().toISOString();
+      var old=c.status||"a_contacter",stNew=null;
+      if(patch.rdv_at&&(["a_contacter","a_relancer"].indexOf(old)>=0||LEGACY_STATUSES.some(function(x){return x[0]===c.status;})))stNew="rdv_fixe";
+      if(stNew)patch.status=stNew;
+      await dbUpdate("contacts","id=eq."+c.id,patch);
+      if(note)await logActivity(company,author,c.id,null,"contact.updated",note,null);
+      if(stNew)await logActivity(company,author,c.id,null,"contact.updated","Statut : "+cStatusLabel(old)+" → "+cStatusLabel(stNew)+" (rendez-vous enregistré)",{avant:old,apres:stNew,auto:true});
+      props.onChanged(Object.assign({},c,patch));
+      loadA();setMsg({t:"ok",x:"Enregistré."});}catch(e){setMsg({t:"err",x:e.message});}
+  }
   async function autoStatus(st,why){
     var old=c.status||"a_contacter";if(st===old||old==="axonaut")return;
     try{await dbUpdate("contacts","id=eq."+c.id,{status:st,updated_at:new Date().toISOString()});
@@ -1343,12 +1356,12 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
   function isMajor(a){var t=a.type,d=a.description||"";
     if(["contact.created","project.created","project.stage_changed","project.deleted","diagnostic.created","diagnostic.deleted","diagnostic.emailed","comment"].indexOf(t)>=0)return true;
     if(t==="diagnostic.updated")return d.indexOf(dw("One")+" "+dw("valide"))===0;
-    if(t==="contact.updated")return d.indexOf("Statut")===0||d.indexOf("Contact attribué")===0||d.indexOf("Attribution")===0;
+    if(t==="contact.updated")return d.indexOf("Statut")===0||d.indexOf("Rendez-vous")===0||d.indexOf("Contact attribué")===0||d.indexOf("Attribution")===0;
     return false;}
   var majorActs=(acts||[]).filter(isMajor);
   var filteredActs=majorActs;
   var actIcon=function(t){return t==="comment"?"💬":t.indexOf("project")===0?"📁":t.indexOf("diagnostic.emailed")===0?"✉️":t.indexOf("diagnostic")===0?"🩺":t==="contact.created"?"✨":"🔄";};
-  var tabs=[["overview","Vue d'ensemble"],["projects","Projets"+(projects?" ("+projects.length+")":"")],["diag",dw("Many")],["history","Historique"]];
+  var tabs=[["overview","Vue d'ensemble"],["diag",dw("Many")+(dlist?" ("+dlist.length+")":"")],["history","Historique"]];
   var soon={quotes:"Création et suivi des devis · à venir (Phase 5).",invoices:"Facturation · à venir (Phase 6)."};
   function infoRow(k,label){var v=c[k];var t=k==="type"?((CONTACT_TYPES.find(function(x){return x[0]===v;})||[v,v])[1]):k==="is_b2b"?(v?"Oui":"Non"):v;return React.createElement("div",{key:k,style:{display:"flex",gap:10,padding:"6px 0",fontSize:13.5,borderBottom:"1px solid #f3f5f9"}},React.createElement("span",{style:{width:120,color:"#6b7684",flexShrink:0}},label),React.createElement("span",{style:{fontWeight:500,wordBreak:"break-word"}},t||"—"));}
   function projectStepper(p){return React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",margin:"10px 0"}},PROJECT_STAGES.map(function(s,i){var on=p.stage===s[0];return React.createElement("button",{key:s[0],onClick:function(){setStage(p,s[0]);},title:"Passer à : "+stageLabel(s[0]),style:{padding:"5px 11px",borderRadius:999,border:"1px solid "+(on?net.color:"#e3e8ef"),background:on?net.light:"#fff",color:on?net.color:"#6b7684",fontWeight:on?700:500,fontSize:12,cursor:"pointer"}},(i+1)+". "+stageLabel(s[0]));}));}
@@ -1361,17 +1374,24 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
         React.createElement("div",{style:{fontSize:13.5,color:"#4a5565",marginTop:6,display:"flex",gap:16,flexWrap:"wrap"}},
           c.email&&React.createElement("a",{href:"mailto:"+c.email,style:{color:"inherit",textDecoration:"none"}},"✉️ "+c.email),
           (c.phone||c.mobile)&&React.createElement("a",{href:"tel:"+(c.mobile||c.phone),style:{color:"inherit",textDecoration:"none"}},"📞 "+(c.mobile||c.phone)),
-          (c.address||c.city)&&React.createElement("span",null,"📍 "+[c.address,c.postal_code,c.city].filter(Boolean).join(", ")))),
+          (c.address||c.city)&&React.createElement("span",null,"📍 "+[c.address,c.postal_code,c.city].filter(Boolean).join(", "))),
+        React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}},[
+          c.rdv_at?"📅 RDV : "+fmtDT(c.rdv_at):null,
+          (Array.isArray(c.services)&&c.services.length)?"🛠️ "+c.services.join(", "):null,
+          c.origin?"🔎 "+c.origin:null,
+          dlist&&dlist.length?"🩺 Dernier : "+(dlist[0].label||dw("One"))+" ("+(dlist[0].status==="valide"?"validé":"brouillon")+")":null
+        ].filter(Boolean).map(function(t,i){return React.createElement("span",{key:i,style:{fontSize:12,padding:"3px 10px",borderRadius:999,background:"#f3f6fa",color:"#4a5565"}},t);}))),
       React.createElement("div",{style:{flex:"0 1 210px"}},React.createElement("div",{style:{fontSize:11,color:"#6b7684",textTransform:"uppercase",letterSpacing:.3,marginBottom:6}},"Statut du contact"),React.createElement("div",null,cStatusPill(c.status||"a_contacter",true),React.createElement("div",{style:{fontSize:11,color:"#9aa4b2",marginTop:5}},"Mis à jour automatiquement"))),
       React.createElement("div",{style:{flex:"0 1 210px"}},React.createElement("div",{style:{fontSize:11,color:"#6b7684",textTransform:"uppercase",letterSpacing:.3,marginBottom:6}},"Commercial attribué"),React.createElement("select",{value:c.assigned_to||"",onChange:function(e){assignTo(e.target.value);},style:{width:"100%",padding:"8px 10px",borderRadius:9,border:"1px solid #d9e0ea",fontSize:13.5,background:"#fff"}},React.createElement("option",{value:""},"Non attribué"),comms.map(function(m){return React.createElement("option",{key:m.id,value:m.id},m.nom||m.login||m.id);}))),
-      React.createElement("div",{style:{display:"flex",gap:10}},[["Projets",projects?projects.length:"…"]].map(function(k){return React.createElement("div",{key:k[0],style:{textAlign:"center",padding:"10px 20px",borderRadius:14,border:"1px solid #eef1f6",background:"#f8fafc"}},React.createElement("div",{style:{fontSize:22,fontWeight:700,color:"#12263f"}},k[1]),React.createElement("div",{style:{fontSize:12,color:"#6b7684"}},k[0]));})),
-      React.createElement("button",{onClick:function(){setNp({title:"",services:[],site_address:"",due_date:"",work_date:"",description:""});setTab("projects");},style:{padding:"11px 20px",borderRadius:12,border:"none",background:net.color,color:"#fff",fontWeight:600,fontSize:14,cursor:"pointer"}},"+ Nouveau projet"),
+      React.createElement("div",{style:{display:"flex",gap:10}},[[dw("Many"),dlist?dlist.length:"…"]].map(function(k){return React.createElement("div",{key:k[0],style:{textAlign:"center",padding:"10px 20px",borderRadius:14,border:"1px solid #eef1f6",background:"#f8fafc"}},React.createElement("div",{style:{fontSize:22,fontWeight:700,color:"#12263f"}},k[1]),React.createElement("div",{style:{fontSize:12,color:"#6b7684"}},k[0]));})),
+      React.createElement("button",{onClick:function(){setTab("diag");},style:{padding:"11px 20px",borderRadius:12,border:"none",background:net.color,color:"#fff",fontWeight:600,fontSize:14,cursor:"pointer"}},"+ "+dw("nouveau")),
       props.canEdit&&React.createElement("button",{onClick:deleteContact,disabled:busy,title:"Supprimer ce contact",style:{padding:"11px 14px",borderRadius:12,border:"1px solid #e9c4c4",background:"#fff",color:"#9B2C2C",fontWeight:600,fontSize:14,cursor:"pointer"}},"🗑️ Supprimer")),
     React.createElement("div",{style:{display:"flex",gap:4,borderBottom:"1px solid #e3e8ef",marginBottom:16,overflowX:"auto"}},tabs.map(function(t){var on=tab===t[0],dis=!!soon[t[0]];return React.createElement("button",{key:t[0],onClick:function(){setTab(t[0]);},style:{padding:"11px 18px",border:"none",background:"transparent",borderBottom:on?"3px solid "+net.color:"3px solid transparent",color:on?net.color:dis?"#9aa4b2":"#4a5565",fontWeight:on?700:500,fontSize:14,cursor:"pointer",whiteSpace:"nowrap"}},t[1]);})),
     msg&&React.createElement("div",{style:{padding:"10px 14px",borderRadius:10,background:msg.t==="ok"?"#E8F6EC":"#FDECEC",color:msg.t==="ok"?"#1E6B35":"#9B2C2C",marginBottom:14,fontSize:13,display:"flex",justifyContent:"space-between"}},React.createElement("span",null,msg.x),React.createElement("button",{onClick:function(){setMsg(null);},style:{border:"none",background:"transparent",cursor:"pointer",color:"inherit"}},"✕")),
-    tab==="diag"&&(projects&&projects.length?projects.map(function(p){return React.createElement("div",{key:p.id,style:{marginBottom:22}},React.createElement("div",{style:{fontWeight:700,fontSize:15,margin:"0 0 8px"}},"📁 "+p.title+" "+("("+(p.reference||"")+")")),React.createElement(DiagnosticsTab,{settings:props.settings,company:company,author:author,contact:c,net:net,fixed:p,commercial:commName(p),onStatus:autoStatus}));}):React.createElement("div",{style:Object.assign({},card,{textAlign:"center",color:"#6b7684"})},"Créez d'abord un projet pour y rattacher des "+dw("many")+".")),
+    tab==="diag"&&React.createElement(DiagnosticsTab,{settings:props.settings,company:company,author:author,contact:c,net:net,commercial:commName(null),onStatus:autoStatus,onListChange:loadD}),
     soon[tab]&&React.createElement("div",{style:Object.assign({},card,{padding:50,textAlign:"center",color:"#6b7684"})},React.createElement("div",{style:{fontSize:30,marginBottom:8}},"🚧"),soon[tab]),
     tab==="overview"&&React.createElement("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(320px,1fr))",gap:16,alignItems:"start"}},
+      React.createElement(ContactFollow,{key:"fol"+c.id,contact:c,company:company,net:net,settings:props.settings,card:card,inp:inp,onSaved:function(patch,note){return saveFollow(patch,note);}}),
       React.createElement("div",{style:card},
         React.createElement("div",{style:{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:10}},React.createElement("b",{style:{fontSize:15}},"Informations contact"),edit?null:React.createElement("button",{onClick:function(){setForm(c);setEdit(true);},style:{border:"none",background:"transparent",color:net.color,fontWeight:600,cursor:"pointer",fontSize:13}},"Modifier")),
         edit
@@ -1454,9 +1474,9 @@ function PhotoGallery(props){
     var files=Array.prototype.slice.call(e.target.files||[]);e.target.value="";if(!files.length)return;
     setBusy(true);setErr("");
     try{for(var i=0;i<files.length;i++){
-      var blob=await compressImage(files[i],1600,0.8),id=newId("ph"),path=company.id+"/"+props.projectId+"/"+id+".jpg";
+      var blob=await compressImage(files[i],1600,0.8),id=newId("ph"),path=company.id+"/"+(props.projectId||props.contactId)+"/"+id+".jpg";
       await storageUpload(path,blob);
-      await dbInsertOne("project_photos",{id:id,company_id:company.id,contact_id:props.contactId,project_id:props.projectId,diagnostic_id:props.diagnosticId||null,moment:props.moment||"rdv",path:path,created_by:props.author||""});
+      await dbInsertOne("project_photos",{id:id,company_id:company.id,contact_id:props.contactId,project_id:props.projectId||null,diagnostic_id:props.diagnosticId||null,moment:props.moment||"rdv",path:path,created_by:props.author||""});
     }
     await logActivity(company,props.author,props.contactId,props.projectId,"photo.added",files.length+" photo"+(files.length>1?"s":"")+" ajoutée"+(files.length>1?"s":""),null);
     await load();}catch(x){setErr(x.message);}
@@ -1483,33 +1503,60 @@ function PhotoGallery(props){
     big&&React.createElement("div",{onClick:function(){setBig(null);},style:{position:"fixed",inset:0,background:"rgba(0,0,0,.8)",zIndex:300,display:"flex",alignItems:"center",justifyContent:"center",cursor:"zoom-out"}},React.createElement("img",{src:big,style:{maxWidth:"92vw",maxHeight:"92vh",borderRadius:8}})));
 }
 
+/* ---- Suivi : rendez-vous + prestations (fiche contact) ---- */
+function toLocalInputC(v){if(!v)return "";var d=new Date(v);if(isNaN(d))return "";var z=d.getTimezoneOffset();return new Date(d.getTime()-z*60000).toISOString().slice(0,16);}
+function ContactFollow(props){
+  var c=props.contact,net=props.net,inp=props.inp,card=props.card;
+  var [rdv,setRdv]=useState(toLocalInputC(c.rdv_at)),[notes,setNotes]=useState(c.rdv_notes||""),[svc,setSvc]=useState(Array.isArray(c.services)?c.services:[]),[busy,setBusy]=useState(false);
+  async function save(){setBusy(true);var iso=rdv?new Date(rdv).toISOString():null;var changed=iso!==(c.rdv_at?new Date(c.rdv_at).toISOString():null);
+    await props.onSaved({rdv_at:iso,rdv_notes:notes||null,services:svc},changed&&iso?"Rendez-vous fixé le "+fmtDT(iso)+(notes?" — "+notes:""):null);setBusy(false);}
+  var lab={fontSize:11,color:"#6b7684",marginBottom:3,textTransform:"uppercase"};
+  return React.createElement("div",{style:card},
+    React.createElement("b",{style:{fontSize:15,display:"block",marginBottom:12}},"Rendez-vous et prestations"),
+    React.createElement("div",{style:{marginBottom:10}},React.createElement("div",{style:lab},"Date et heure du rendez-vous"),React.createElement("input",{type:"datetime-local",value:rdv,onChange:function(e){setRdv(e.target.value);},style:inp})),
+    React.createElement("div",{style:{marginBottom:10}},React.createElement("div",{style:lab},"Note sur le rendez-vous"),React.createElement("input",{value:notes,onChange:function(e){setNotes(e.target.value);},style:inp})),
+    React.createElement("div",{style:{marginBottom:12}},React.createElement("div",{style:lab},"Prestations concernées"),React.createElement(ServicePicker,{options:servicesOf(props.settings,props.company),value:svc,net:net,onChange:setSvc})),
+    React.createElement("button",{onClick:save,disabled:busy,style:{padding:"8px 18px",borderRadius:10,border:"none",background:net.color,color:"#fff",fontWeight:600,cursor:"pointer"}},busy?"…":"Enregistrer"));
+}
+
 /* ---- Diagnostics : technicien / IA séparés ---- */
+function diagPreview(d,tpl){
+  var ans=d.answers||{},out=[],n=0,sects=[];
+  if(tpl)tpl.sections.forEach(function(sec){var c=0;sec.fields.forEach(function(f){var a=ans[sec.id+"."+f[0]]||{};if(hasV(a)&&fieldVisible(sec,f,ans)){c++;n++;var l=f[1];if(l==="Niveau de dégradation général")out.push("Dégradation : "+a.v);if(l==="Priorité d'intervention")out.push("Priorité : "+a.v);}});
+    if(c&&!sec.sub&&tpl.accordion&&sec.title)sects.push(sec.title.replace(/^\d+\.\s*/,"").split(/ [—–-] /)[0]);});
+  var pre=[];
+  if(d.tech_rooms)pre.push("📍 "+String(d.tech_rooms).slice(0,70));
+  out.forEach(function(x){pre.push(x);});
+  if(sects.length&&!(tpl&&tpl.auto))pre.push("Rubriques : "+sects.slice(0,4).join(", ")+(sects.length>4?" +"+(sects.length-4):""));
+  if(d.tech_conclusion)pre.push("« "+String(d.tech_conclusion).replace(/\s+/g," ").slice(0,90)+(String(d.tech_conclusion).length>90?"…":"")+" »");
+  pre.push(n+" champ"+(n>1?"s":"")+" renseigné"+(n>1?"s":""));
+  return pre;
+}
 function DiagnosticsTab(props){setDocNet((props.company||{}).network);
-  var company=props.company,author=props.author,c=props.contact,net=props.net,fixed=props.fixed,projects=fixed?[fixed]:(props.projects||[]);
+  var company=props.company,author=props.author,c=props.contact,net=props.net;
   var [label,setLabel]=useState("");
-  var [list,setList]=useState(null),[open,setOpen]=useState(null),[msg,setMsg]=useState(null),[pid,setPid]=useState(""),[tid,setTid]=useState(""),[allT,setAllT]=useState(false);
-  function load(){return dbSelect("diagnostics",(fixed?"project_id=eq."+fixed.id:"contact_id=eq."+c.id)+"&order=created_at.desc").then(setList).catch(function(e){setMsg(e.message);setList([]);});}
-  useEffect(function(){load();},[c.id,fixed&&fixed.id]);
-  useEffect(function(){if(fixed)setPid(fixed.id);},[fixed&&fixed.id]);
+  var [list,setList]=useState(null),[open,setOpen]=useState(null),[msg,setMsg]=useState(null),[tid,setTid]=useState(""),[kf,setKf]=useState("tous");
+  var tpls=templatesFor(company,null,true);
+  useEffect(function(){if(!tid&&tpls.length===1)setTid(tpls[0].id);},[company.network]);
+  function load(){return dbSelect("diagnostics","contact_id=eq."+c.id+"&order=created_at.desc").then(function(r){setList(r);if(props.onListChange)props.onListChange();}).catch(function(e){setMsg(e.message);setList([]);});}
+  useEffect(function(){load();},[c.id]);
   var card={background:"#fff",borderRadius:16,border:"1px solid #eef1f6",boxShadow:"0 2px 12px rgba(20,40,80,.06)",padding:18,marginBottom:12};
   async function create(){
-    if(!pid){setMsg("Choisissez d'abord le projet concerné.");return;}
     if(!tid){setMsg("Choisissez le modèle de "+dw("one")+".");return;}
-    var row={id:newId("dg"),company_id:company.id,contact_id:c.id,project_id:pid,template_id:tid,label:label.trim()||null,answers:{},status:"brouillon",tech_author:author||"",created_by:author||""};
-    try{await dbInsertOne("diagnostics",row);await logActivity(company,author,c.id,pid,"diagnostic.created",dw("One")+" "+dw("cree"),null);if(props.onStatus)await props.onStatus("diag_en_cours",dw("one")+" créé");await load();setOpen(row.id);setMsg(null);setLabel("");}catch(e){setMsg(e.message);}
+    var row={id:newId("dg"),company_id:company.id,contact_id:c.id,project_id:null,template_id:tid,label:label.trim()||null,kind:"humain",answers:{},status:"brouillon",tech_author:author||"",created_by:author||""};
+    try{await dbInsertOne("diagnostics",row);await logActivity(company,author,c.id,null,"diagnostic.created",dw("One")+" "+dw("cree"),null);if(props.onStatus)await props.onStatus("diag_en_cours",dw("one")+" créé");await load();setOpen(row.id);setMsg(null);setLabel("");}catch(e){setMsg(e.message);}
   }
   if(list===null)return React.createElement("div",{style:{padding:30,textAlign:"center",color:"#6b7684"}},"Chargement…");
+  var nIa=list.filter(function(d){return d.kind==="ia";}).length,shown=list.filter(function(d){return kf==="tous"||(kf==="ia"?d.kind==="ia":d.kind!=="ia");});
   return React.createElement("div",null,
     msg&&React.createElement("div",{style:{padding:"9px 12px",borderRadius:10,background:"#FDECEC",color:"#9B2C2C",fontSize:13,marginBottom:10}},msg),
-    projects.length===0?React.createElement("div",{style:Object.assign({},card,{textAlign:"center",color:"#6b7684"})},"Créez d'abord un projet pour pouvoir y rattacher "+(DOC_F?"une feuille de chantier":"un diagnostic")+".")
-    :React.createElement("div",{style:Object.assign({},card,{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"})},
-      !fixed&&React.createElement("select",{value:pid,onChange:function(e){setPid(e.target.value);setTid("");},style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 240px"}},React.createElement("option",{value:""},"Projet concerné…"),projects.map(function(p){return React.createElement("option",{key:p.id,value:p.id},(p.reference||"")+" · "+p.title);})),
-      pid&&React.createElement("input",{value:label,onChange:function(e){setLabel(e.target.value);},placeholder:(DOC_F?"Intitulé (ex : toiture maison, façade nord)":"Problème diagnostiqué (ex : remontées capillaires, salon)"),style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 260px"}}),
-      pid&&React.createElement("select",{value:tid,onChange:function(e){setTid(e.target.value);},style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 240px"}},React.createElement("option",{value:""},"Modèle de "+dw("one")+"…"),templatesFor(company,projects.find(function(p){return p.id===pid;}),allT).map(function(t){return React.createElement("option",{key:t.id,value:t.id},t.title);})),
-      pid&&React.createElement("label",{style:{fontSize:12.5,color:"#6b7684",display:"flex",gap:5,alignItems:"center"}},React.createElement("input",{type:"checkbox",checked:allT,onChange:function(e){setAllT(e.target.checked);setTid("");}}),"Tous les modèles"),
+    React.createElement("div",{style:Object.assign({},card,{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center"})},
+      React.createElement("input",{value:label,onChange:function(e){setLabel(e.target.value);},placeholder:(DOC_F?"Intitulé (ex : toiture maison, façade nord)":"Problème diagnostiqué (ex : remontées capillaires, salon)"),style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 260px"}}),
+      tpls.length>1&&React.createElement("select",{value:tid,onChange:function(e){setTid(e.target.value);},style:{padding:"9px 12px",borderRadius:10,border:"1px solid #d9e0ea",flex:"1 1 220px"}},React.createElement("option",{value:""},"Modèle de "+dw("one")+"…"),tpls.map(function(t){return React.createElement("option",{key:t.id,value:t.id},t.title);})),
       React.createElement("button",{onClick:create,style:{padding:"10px 18px",borderRadius:10,border:"none",background:net.color,color:"#fff",fontWeight:600,cursor:"pointer"}},"+ "+dw("nouveau"))),
-    list.length===0&&projects.length>0&&React.createElement("div",{style:{color:"#9aa4b2",textAlign:"center",padding:20,fontSize:13}},(DOC_F?"Aucune feuille de chantier pour ce projet.":"Aucun diagnostic pour ce projet.")),
-    list.map(function(d){var pr=projects.find(function(p){return p.id===d.project_id;});return React.createElement(DiagnosticCard,{key:d.id,onStatus:props.onStatus,commercial:props.commercial,settings:props.settings,diag:d,project:pr,company:company,author:author,contact:c,net:net,open:open===d.id,onToggle:function(){setOpen(open===d.id?null:d.id);},onSaved:load});}));
+    nIa>0&&React.createElement("div",{style:{display:"flex",gap:6,marginBottom:10}},[["tous","Tous ("+list.length+")"],["humain","🧑‍🔧 Technicien ("+(list.length-nIa)+")"],["ia","🤖 IA ("+nIa+")"]].map(function(v){var on=kf===v[0];return React.createElement("button",{key:v[0],onClick:function(){setKf(v[0]);},style:{padding:"5px 13px",borderRadius:999,border:"1px solid "+(on?net.color:"#e3e8ef"),background:on?net.light:"#fff",color:on?net.color:"#4a5565",fontSize:12.5,fontWeight:on?700:500,cursor:"pointer"}},v[1]);})),
+    list.length===0&&React.createElement("div",{style:{color:"#9aa4b2",textAlign:"center",padding:20,fontSize:13}},(DOC_F?"Aucune feuille de chantier pour ce contact.":"Aucun diagnostic pour ce contact.")),
+    shown.map(function(d){var pr=null;return React.createElement(DiagnosticCard,{key:d.id,onStatus:props.onStatus,commercial:props.commercial,settings:props.settings,diag:d,project:pr,company:company,author:author,contact:c,net:net,open:open===d.id,onToggle:function(){setOpen(open===d.id?null:d.id);},onSaved:load});}));
 }
 function DiagnosticCard(props){setDocNet((props.company||{}).network);
   var d=props.diag,net=props.net,company=props.company,author=props.author,locked=false;
@@ -1554,10 +1601,17 @@ function DiagnosticCard(props){setDocNet((props.company||{}).network);
     catch(e){setM("Erreur : "+e.message);setBusy(false);}
   }
   var aiTxt={aucune:"Aucune suggestion",suggeree:"Suggestion à valider",acceptee:"Retenue par le technicien",rejetee:"Écartée"}[d.ai_status||"aucune"];
-  return React.createElement("div",{style:card},
+  var isIA=d.kind==="ia",validated=d.status==="valide",pre=diagPreview(Object.assign({},d,{answers:f.answers,tech_rooms:eff("tech_rooms")}),tpl);
+  return React.createElement("div",{style:Object.assign({},card,{borderLeft:"4px solid "+(isIA?"#7C5CE0":net.color)})},
     React.createElement("div",{onClick:props.onToggle,style:{display:"flex",justifyContent:"space-between",gap:10,cursor:"pointer",flexWrap:"wrap"}},
-      React.createElement("div",null,React.createElement("div",{style:{fontWeight:700,fontSize:15}},(d.label||(tpl?tpl.title:dw("One")))+(d.label&&tpl?" · "+tpl.title:"")),React.createElement("div",{style:{fontSize:12.5,color:"#6b7684"}},"Créé le "+fmtDT(d.created_at)+(props.commercial?" · Commercial : "+props.commercial:(d.tech_author?" · "+d.tech_author:"")))),
-      React.createElement("span",{style:{alignSelf:"flex-start",fontSize:12,fontWeight:600,padding:"3px 12px",borderRadius:999,background:locked?"#E3F6E8":"#FAEEDA",color:locked?"#1E6B35":"#9A5B10"}},locked?"✔ Validé":"Brouillon")),
+      React.createElement("div",{style:{flex:"1 1 320px",minWidth:0}},
+        React.createElement("div",{style:{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:4}},
+          React.createElement("span",{style:{fontSize:11.5,fontWeight:700,padding:"2px 10px",borderRadius:999,background:isIA?"#EEE9FD":net.light,color:isIA?"#5B3FC4":net.color}},isIA?"🤖 Diagnostic IA":"🧑‍🔧 "+(DOC_F?"Feuille de chantier":"Diagnostic technicien")),
+          tpl&&React.createElement("span",{style:{fontSize:11.5,color:"#6b7684"}},tpl.title)),
+        React.createElement("div",{style:{fontWeight:700,fontSize:15}},d.label||(tpl?tpl.title:dw("One"))),
+        React.createElement("div",{style:{fontSize:12.5,color:"#6b7684"}},"Créé le "+fmtDT(d.created_at)+(props.commercial?" · Commercial : "+props.commercial:(d.tech_author?" · "+d.tech_author:""))),
+        !props.open&&React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:8}},pre.map(function(t,i){return React.createElement("span",{key:i,style:{fontSize:12,padding:"3px 10px",borderRadius:8,background:"#f3f6fa",color:"#4a5565",maxWidth:"100%"}},t);}))),
+      React.createElement("span",{style:{alignSelf:"flex-start",fontSize:12,fontWeight:600,padding:"3px 12px",borderRadius:999,background:validated?"#E3F6E8":"#FAEEDA",color:validated?"#1E6B35":"#9A5B10"}},validated?"✔ Validé":"Brouillon")),
     props.open&&React.createElement("div",{style:{display:"flex",gap:6,marginTop:12}},[["form","✏️ Formulaire"],["synth","📄 Synthèse"]].map(function(v){var on=view===v[0];return React.createElement("button",{key:v[0],onClick:function(){setView(v[0]);},style:{padding:"6px 14px",borderRadius:999,border:"1px solid "+(on?net.color:"#e3e8ef"),background:on?net.light:"#fff",color:on?net.color:"#4a5565",fontWeight:on?700:500,fontSize:12.5,cursor:"pointer"}},v[1]);}),React.createElement("button",{onClick:function(){printDiagnostic(Object.assign({},d,{answers:f.answers,tech_observations:f.tech_observations,tech_rooms:eff("tech_rooms"),tech_causes:eff("tech_causes"),tech_conclusion:f.tech_conclusion,tech_works:eff("tech_works"),commercial_name:props.commercial||""}),tpl,props.project,props.contact,company,net,props.settings);},style:{marginLeft:"auto",padding:"6px 14px",borderRadius:9,border:"none",background:net.color,color:"#fff",fontWeight:600,fontSize:12.5,cursor:"pointer"}},"🖨️ Imprimer PDF"),
       React.createElement("button",{onClick:function(){var cn=((props.contact.civility||"")+" "+contactName(props.contact)).trim();var civ=((props.contact.civility||"")+" "+(props.contact.last_name||"")).trim(),pname=props.project?props.project.title:"",ville=props.contact.city||(props.project&&props.project.site_address)||"",brand=(NETWORKS[company.network]||{}).label==="MurHumide"?"Mur Humide":((NETWORKS[company.network]||{}).label||company.name);
         setMail({to:props.contact.email||"",subject:(DOC_F?"Votre feuille de chantier":"Votre rapport de diagnostic")+(pname?" - "+pname:"")+" - "+brand,message:"Bonjour"+(civ?" "+civ:"")+",\n\nÀ la suite de notre intervention, nous avons le plaisir de vous transmettre "+(DOC_F?"la feuille de chantier établie":"le rapport de diagnostic réalisé")+" dans le cadre de votre projet"+(pname?" « "+pname+" »":"")+(props.contact.city?" à "+props.contact.city:"")+".\n\nCe document présente le compte rendu de la visite effectuée par notre technicien, son analyse ainsi que "+(DOC_F?"ses préconisations":"les conclusions de son diagnostic")+".\n\nNous restons à votre entière disposition pour répondre à vos questions, vous apporter toute précision complémentaire et vous accompagner dans les prochaines étapes de votre projet.\n\nNous vous remercions pour votre confiance.\n\nBien cordialement,\n"+company.name});setM(null);},style:{padding:"6px 14px",borderRadius:9,border:"1px solid "+net.color,background:"#fff",color:net.color,fontWeight:600,fontSize:12.5,cursor:"pointer"}},"✉️ Envoyer au client")),
@@ -1862,7 +1916,7 @@ async function buildDiagnosticHtml(d,tpl,project,contact,company,net,expSec,sett
   var coLines=[info.address,info.phone?"Tél. : "+info.phone:"",info.email,info.siret?"SIRET : "+info.siret:"",info.website].filter(Boolean).map(escH).join("<br/>");
   var cname=info.name||company.name;
   var clientName=(((contact.civility||"")+" "+contactName(contact)).trim());
-  var cl=[["Client",clientName+(contact.is_b2b&&contact.company_name?" – "+contact.company_name:"")],["Adresse",[contact.address,contact.postal_code,contact.city].filter(Boolean).join(", ")],["Téléphone",contact.mobile||contact.phone||""],["E-mail",contact.email||""],["Projet",project?(project.reference?project.reference+" – ":"")+project.title:""],[d.commercial_name?"Commercial":"Technicien",d.commercial_name||d.tech_author||""],["Date et heure",fmtDT(d.created_at)]];
+  var cl=[["Client",clientName+(contact.is_b2b&&contact.company_name?" – "+contact.company_name:"")],["Adresse",[contact.address,contact.postal_code,contact.city].filter(Boolean).join(", ")],["Téléphone",contact.mobile||contact.phone||""],["E-mail",contact.email||""],(project?["Projet",(project.reference?project.reference+" – ":"")+project.title]:((contact.services&&contact.services.length)?["Prestations",contact.services.join(", ")]:["Diagnostic",d.label||""])),[d.commercial_name?"Commercial":"Technicien",d.commercial_name||d.tech_author||""],["Date et heure",fmtDT(d.created_at)]];
   if(contact.is_b2b){cl.push(["SIRET",contact.siret||""]);if(contact.vat_number)cl.push(["N° TVA",contact.vat_number]);}
   var html="<!doctype html><html><head><meta charset='utf-8'><title>"+dw("rapport")+" "+escH(d.label||"")+"</title><style>"+css+"</style></head><body><div class='page'>"
   +"<div class='top'><div class='logo'>"+(logo?"<img src='"+logo+"'/>":"<div class='nologo'>"+escH(cname)+"</div>")+"</div><div class='co'><b>"+escH(cname)+"</b><br/>"+coLines+"</div></div>"
