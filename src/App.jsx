@@ -964,15 +964,16 @@ function Avatar(props){
   return React.createElement("div",{style:{width:34,height:34,borderRadius:"50%",background:pal[h][0],color:pal[h][1],display:"flex",alignItems:"center",justifyContent:"center",fontSize:12,fontWeight:700,flexShrink:0}},ini);
 }
 
+var pillM=function(active,color,bg){return{padding:"7px 15px",borderRadius:999,border:"1px solid "+(active?color:"#e3e8ef"),background:active?bg:"#fff",color:active?color:"#5b6573",fontSize:13,cursor:"pointer",fontWeight:active?600:400,transition:"all .15s"};};
 function mobFilterSel(filter,setFilter,list,counts,net){counts=counts||{};return React.createElement("select",{className:"dl-mobsel",value:filter,onChange:function(e){setFilter(e.target.value);}},React.createElement("option",{value:"tous"},"Tous"+(counts.tous!=null?" ("+counts.tous+")":"")),(list||[]).filter(function(x){return x.key!=="spam";}).map(function(x){return React.createElement("option",{key:x.key,value:x.key},x.label+(counts[x.key]!=null?" ("+counts[x.key]+")":""));}));}
 function LeadsTable(props){
   var leads=props.leads,net=props.net,onPanel=props.onPanel,groupByDept=props.groupByDept,sortDesc=props.sortDesc,onToggleSort=props.onToggleSort,companyId=props.companyId;
   function renderRow(l,i){
     return React.createElement("tr",{key:l.id,className:"dl-row",style:{borderBottom:"1px solid #eef1f6"}},
-      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,color:"var(--color-text-secondary)",whiteSpace:"nowrap"}},fmtDate(l.importedAt),React.createElement("div",{className:"dl-time",style:{fontSize:11,color:"var(--color-text-tertiary)"}},fmtTime(l.importedAt))),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,color:"var(--color-text-secondary)",whiteSpace:"nowrap"}},fmtDate(l.importedAt),null),
       React.createElement("td",{style:{padding:"13px 14px",minWidth:150}},React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10}},React.createElement(Avatar,{lead:l}),React.createElement("div",{style:{fontWeight:600,color:"#1a2433"}},l.firstName+" "+l.lastName))),
-      React.createElement("td",{style:{padding:"13px 14px",fontSize:13,whiteSpace:"nowrap"}},l.phone?React.createElement("a",{href:"tel:"+l.phone,style:{color:net.color,textDecoration:"none",fontWeight:500}},React.createElement("span",{className:"dl-ic"},"📞 "),l.phone):"—"),
-      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,minWidth:160}},l.email?React.createElement("a",{href:"mailto:"+l.email,style:{color:"#3b4757",textDecoration:"none",wordBreak:"break-all"}},React.createElement("span",{className:"dl-ic"},"✉️ "),l.email):React.createElement("span",{style:{color:"var(--color-text-tertiary)"}},"—")),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:13,whiteSpace:"nowrap"}},l.phone?React.createElement("a",{href:"tel:"+l.phone,style:{color:net.color,textDecoration:"none",fontWeight:500}},l.phone):"—"),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,minWidth:160}},l.email?React.createElement("a",{href:"mailto:"+l.email,style:{color:"#3b4757",textDecoration:"none",wordBreak:"break-all"}},l.email):React.createElement("span",{style:{color:"var(--color-text-tertiary)"}},"—")),
       React.createElement("td",{style:{padding:"13px 14px",fontSize:13}},React.createElement("div",{style:{whiteSpace:"nowrap"}},fmtVille(l))),
       React.createElement("td",{style:{padding:"13px 14px"}},React.createElement(SourceBadge,{source:l.source})),
       React.createElement("td",{style:{padding:"13px 14px"}},React.createElement(Badge,{statusKey:l.status,companyId:companyId})),
@@ -1380,7 +1381,7 @@ function ContactSheet(props){setDocNet((props.company||{}).network);
         React.createElement("div",{style:{fontSize:13.5,color:"#4a5565",marginTop:6,display:"flex",gap:16,flexWrap:"wrap"}},
           c.email&&React.createElement("a",{href:"mailto:"+c.email,style:{color:"inherit",textDecoration:"none"}},"✉️ "+c.email),
           (c.phone||c.mobile)&&React.createElement("a",{href:"tel:"+(c.mobile||c.phone),style:{color:"inherit",textDecoration:"none"}},"📞 "+(c.mobile||c.phone)),
-          (c.address||c.city)&&React.createElement("span",null,"📍 "+[c.address,c.postal_code,c.city].filter(Boolean).join(", "))),
+          (c.address||c.city)&&React.createElement("a",{href:"https://www.google.com/maps/search/?api=1&query="+encodeURIComponent([c.address,c.postal_code,c.city].filter(Boolean).join(", ")),target:"_blank",rel:"noopener noreferrer",style:{color:"inherit",textDecoration:"none"}},"📍 "+[c.address,c.postal_code,c.city].filter(Boolean).join(", "))),
         React.createElement("div",{style:{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}},[
           c.rdv_at?"📅 RDV : "+fmtDT(c.rdv_at):null,
           
@@ -2562,27 +2563,28 @@ function AdminView(props){
 function makeSubAdminTable(paginated,shown,page,net,selected,toggleAll,toggleSelect,commerciaux,setPanel,groupByDept,filter,counts,setFilter,search,setSearch,dateFrom,setDateFrom,dateTo,setDateTo,setGroupByDept,assignTarget,setAssignTarget,selectedCount,assign,assigning,setSelected,PAGE_SIZE,companyId){
   function renderRow(l,i){
     var comm=l.assignedTo?commerciaux.find(function(c){return c.id===l.assignedTo;}):null;
-    return React.createElement("tr",{key:l.id,style:{borderBottom:"1px solid var(--color-border-tertiary)",background:selected[l.id]?net.light:i%2===0?"transparent":"var(--color-background-secondary)"}},
-      React.createElement("td",{style:{padding:"9px 12px"}},React.createElement("input",{type:"checkbox",checked:!!selected[l.id],onChange:function(){toggleSelect(l.id);},style:{cursor:"pointer"}})),
-      React.createElement("td",{style:{padding:"9px 12px",fontSize:12,color:"var(--color-text-secondary)",whiteSpace:"nowrap"}},fmtDate(l.importedAt)),
-      React.createElement("td",{style:{padding:"9px 12px",fontWeight:500}},l.firstName+" "+l.lastName),
-      React.createElement("td",{style:{padding:"9px 12px",fontSize:12}},l.phone?React.createElement("a",{href:"tel:"+l.phone,style:{color:net.color,textDecoration:"none"}},l.phone):"—"),
-      React.createElement("td",{style:{padding:"9px 12px",fontSize:12}},l.email?React.createElement("a",{href:"mailto:"+l.email,style:{color:net.color,textDecoration:"none"}},l.email):"—"),
-      React.createElement("td",{style:{padding:"9px 12px",fontSize:12}},fmtVille(l)),
-      React.createElement("td",{style:{padding:"9px 12px"}},React.createElement(SourceBadge,{source:l.source})),
-      React.createElement("td",{style:{padding:"9px 12px"}},React.createElement(Badge,{statusKey:l.status,companyId:companyId})),
-      React.createElement("td",{style:{padding:"9px 12px"}},comm?React.createElement("span",{style:{fontSize:11,background:net.light,color:net.color,padding:"2px 8px",borderRadius:8,fontWeight:500}},comm.nom):React.createElement("span",{style:{fontSize:11,color:"var(--color-text-tertiary)"}},"Non assigné")),
-      React.createElement("td",{style:{padding:"9px 12px"}},React.createElement("button",{onClick:function(){setPanel(l);},style:{padding:"4px 10px",borderRadius:6,border:"1px solid "+net.color,background:"transparent",color:net.color,fontSize:11,cursor:"pointer"}},"Gérer"))
+    return React.createElement("tr",{key:l.id,className:"dl-row",style:{borderBottom:"1px solid #eef1f6",background:selected[l.id]?net.light:"transparent"}},
+      React.createElement("td",{style:{padding:"13px 14px",width:34}},React.createElement("input",{type:"checkbox",checked:!!selected[l.id],onChange:function(){toggleSelect(l.id);},style:{cursor:"pointer",width:16,height:16}})),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,color:"var(--color-text-secondary)",whiteSpace:"nowrap"}},fmtDate(l.importedAt)),
+      React.createElement("td",{style:{padding:"13px 14px",minWidth:150}},React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10}},React.createElement(Avatar,{lead:l}),React.createElement("div",{style:{fontWeight:600,color:"#1a2433"}},l.firstName+" "+l.lastName))),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:13,whiteSpace:"nowrap"}},l.phone?React.createElement("a",{href:"tel:"+l.phone,style:{color:net.color,textDecoration:"none",fontWeight:500}},l.phone):"—"),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,minWidth:160}},l.email?React.createElement("a",{href:"mailto:"+l.email,style:{color:"#3b4757",textDecoration:"none",wordBreak:"break-all"}},l.email):React.createElement("span",{style:{color:"var(--color-text-tertiary)"}},"—")),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:13}},React.createElement("div",{style:{whiteSpace:"nowrap"}},fmtVille(l))),
+      React.createElement("td",{style:{padding:"13px 14px"}},React.createElement(SourceBadge,{source:l.source})),
+      React.createElement("td",{style:{padding:"13px 14px"}},React.createElement(Badge,{statusKey:l.status,companyId:companyId})),
+      React.createElement("td",{style:{padding:"13px 14px"}},comm?React.createElement("span",{style:{fontSize:11.5,background:net.light,color:net.color,padding:"3px 10px",borderRadius:999,fontWeight:600}},comm.nom):React.createElement("span",{style:{fontSize:12,color:"var(--color-text-tertiary)"}},"Non assigné")),
+      React.createElement("td",{style:{padding:"13px 14px",fontSize:12,color:"var(--color-text-secondary)",maxWidth:140}},l.note?l.note.slice(0,50)+(l.note.length>50?"…":""):React.createElement("span",{style:{color:"var(--color-text-tertiary)"}},"—")),
+      React.createElement("td",{style:{padding:"13px 14px"}},React.createElement("button",{onClick:function(){setPanel(l);},className:"dl-act",style:{padding:"6px 14px",borderRadius:9,border:"none",background:net.light,color:net.color,fontSize:12.5,cursor:"pointer",fontWeight:600}},"Gérer"))
     );
   }
   function renderTable(rows){
-    return React.createElement("div",{style:{background:"var(--color-background-primary)",borderRadius:10,border:"1px solid var(--color-border-tertiary)",overflowX:"auto"}},
-      React.createElement("table",{style:{width:"100%",borderCollapse:"collapse",minWidth:800,fontSize:12}},
-        React.createElement("thead",null,React.createElement("tr",{style:{background:"var(--color-background-secondary)",fontSize:11,color:"var(--color-text-secondary)"}},
-          React.createElement("th",{style:{padding:"8px 12px",borderBottom:"1px solid var(--color-border-tertiary)"}}),
-          ["Date","Contact","Téléphone","Email","CP / Ville","Origine","Statut","Assigné à","Action"].map(function(h){return React.createElement("th",{key:h,style:{padding:"8px 12px",textAlign:"left",fontWeight:500,borderBottom:"1px solid var(--color-border-tertiary)"}},h);})
+    return React.createElement("div",{style:{background:"#fff",borderRadius:14,border:"1px solid #e9edf3",overflowX:"auto",boxShadow:"0 2px 10px rgba(20,40,80,.05)"}},
+      React.createElement("table",{className:"dl-stk",style:{width:"100%",borderCollapse:"collapse",minWidth:900}},
+        React.createElement("thead",null,React.createElement("tr",{style:{background:"#f6f8fb",fontSize:11,color:"#6b7684",textTransform:"uppercase",letterSpacing:.4}},
+          React.createElement("th",{style:{padding:"11px 14px",borderBottom:"1px solid #e9edf3",width:34}},React.createElement("input",{type:"checkbox",onChange:function(){toggleAll();},style:{cursor:"pointer",width:16,height:16}})),
+          ["Date","Contact","Téléphone","Email","CP / Ville","Origine","Statut","Assigné à","Note","Action"].map(function(h){return React.createElement("th",{key:h,style:{padding:"11px 14px",textAlign:"left",fontWeight:600,borderBottom:"1px solid #e9edf3",whiteSpace:"nowrap"}},h);})
         )),
-        React.createElement("tbody",null,rows.map(function(l,i){return renderRow(l,i);}))
+        React.createElement("tbody",null,rows.map(function(l,i){return renderRow(l,i);}),rows.length===0&&React.createElement("tr",null,React.createElement("td",{colSpan:11,style:{padding:24,textAlign:"center",color:"var(--color-text-secondary)",fontSize:13}},"Aucun lead ne correspond.")))
       )
     );
   }
@@ -2702,7 +2704,7 @@ function makeSubAdminView(companyId,companyName,network,tableName,dbTable){
       React.createElement("div",{style:{background:"rgba(255,255,255,.85)",backdropFilter:"blur(8px)",borderBottom:"1px solid #e9edf3",padding:"12px 24px",display:"flex",justifyContent:"space-between",alignItems:"center",position:"sticky",top:0,zIndex:50,gap:10,flexWrap:"wrap"}},
         React.createElement("div",{style:{display:"flex",alignItems:"center",gap:12}},
           React.createElement("button",{className:"dl-burger",onClick:function(){setNavOpen(true);},style:{border:"1px solid #e3e8ef",background:"#fff",borderRadius:9,padding:"6px 11px",fontSize:16,cursor:"pointer"}},"☰"),
-          React.createElement("div",{style:{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff"}},React.createElement("span",{style:{width:9,height:9,borderRadius:"50%",background:net.color}}),React.createElement("span",{style:{fontWeight:600}},companyName+" — Admin"),React.createElement("span",{style:{fontSize:11.5,background:net.light,color:net.color,padding:"2px 9px",borderRadius:999}},net.label))),
+          React.createElement("div",{style:{display:"flex",alignItems:"center",gap:8,padding:"7px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff"}},React.createElement("span",{style:{width:9,height:9,borderRadius:"50%",background:net.color}}),React.createElement("span",{style:{fontWeight:600}},companyName),React.createElement("span",{style:{fontSize:11.5,background:net.light,color:net.color,padding:"2px 9px",borderRadius:999}},net.label))),
         React.createElement("div",{style:{display:"flex",alignItems:"center",gap:10}},
           React.createElement("button",{onClick:onLogout,style:ghost2},"Déconnexion"),
           React.createElement("div",{style:{width:38,height:38,borderRadius:"50%",background:net.color,color:"#fff",display:"flex",alignItems:"center",justifyContent:"center",fontWeight:700,fontSize:13}},companyName.replace(/[^A-Za-z0-9]/g,"").slice(0,2).toUpperCase()))),
@@ -2716,22 +2718,21 @@ function makeSubAdminView(companyId,companyName,network,tableName,dbTable){
             React.createElement("button",{onClick:assign,disabled:!assignTarget||assigning,style:{padding:"7px 16px",borderRadius:8,border:"none",background:assignTarget?net.color:"#ccc",color:"#fff",fontWeight:500,fontSize:13,cursor:assignTarget?"pointer":"not-allowed"}},assigning?"…":"✓ Assigner"),
             React.createElement("button",{onClick:function(){setSelected({});},style:{padding:"7px 12px",borderRadius:8,border:"1px solid var(--color-border-secondary)",background:"transparent",fontSize:12,cursor:"pointer",color:"var(--color-text-secondary)"}},"Annuler")
           ),
-          React.createElement("div",{style:{display:"flex",justifyContent:"flex-end",marginBottom:10}},React.createElement("button",{onClick:function(){exportCSV(myLeads,companyName);},style:{padding:"8px 14px",borderRadius:10,border:"1px solid #e3e8ef",background:"#fff",cursor:"pointer",fontSize:13,color:"#4a5565",fontWeight:500}},"⬇ Exporter CSV")),
-          mobFilterSel(filter,setFilter,STATUSES,typeof counts!=="undefined"?counts:null,net),React.createElement("div",{className:"dl-chips",style:{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}},
-            React.createElement("button",{onClick:function(){setFilter("tous");},style:{padding:"6px 14px",borderRadius:8,border:"1px solid "+(filter==="tous"?net.color:"var(--color-border-secondary)"),background:filter==="tous"?net.light:"transparent",color:filter==="tous"?net.color:"var(--color-text-secondary)",fontSize:12,cursor:"pointer",fontWeight:filter==="tous"?500:400}},"Tous ("+counts.tous+")"),
-            STATUSES.filter(function(s){return s.key!=="spam";}).map(function(s){return React.createElement("button",{key:s.key,onClick:function(){setFilter(s.key);},style:{padding:"6px 12px",borderRadius:8,border:"1px solid "+(filter===s.key?s.color:"var(--color-border-secondary)"),background:filter===s.key?s.bg:"transparent",color:filter===s.key?s.color:"var(--color-text-secondary)",fontSize:12,cursor:"pointer",fontWeight:filter===s.key?500:400}},s.label+" ("+(counts[s.key]||0)+")");})
-          ),
-          React.createElement("div",{style:{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap",alignItems:"center"}},
-            React.createElement("input",{value:search,onChange:function(e){setSearch(e.target.value);},placeholder:"Rechercher par nom, email, ville, CP, campagne...",style:Object.assign({},inp,{flex:2,minWidth:200})}),
-            React.createElement("div",{style:{display:"flex",alignItems:"center",gap:6,flex:1,minWidth:260}},
-              React.createElement("span",{style:{fontSize:12,color:"var(--color-text-secondary)",whiteSpace:"nowrap"}},"Du"),
-              React.createElement("input",{type:"date",value:dateFrom,onChange:function(e){setDateFrom(e.target.value);},style:Object.assign({},inp,{flex:1})}),
-              React.createElement("span",{style:{fontSize:12,color:"var(--color-text-secondary)",whiteSpace:"nowrap"}},"au"),
-              React.createElement("input",{type:"date",value:dateTo,onChange:function(e){setDateTo(e.target.value);},style:Object.assign({},inp,{flex:1})}),
-              (dateFrom||dateTo)&&React.createElement("button",{onClick:function(){setDateFrom("");setDateTo("");},style:{padding:"5px 8px",borderRadius:6,border:"1px solid var(--color-border-secondary)",background:"transparent",cursor:"pointer",fontSize:12,color:"var(--color-text-secondary)"}},"✕")
-            ),
-            React.createElement("button",{onClick:function(){setGroupByDept(function(v){return!v;});},style:{padding:"6px 12px",borderRadius:8,border:"1px solid "+(groupByDept?net.color:"var(--color-border-secondary)"),background:groupByDept?net.light:"transparent",color:groupByDept?net.color:"var(--color-text-secondary)",fontSize:12,cursor:"pointer",fontWeight:groupByDept?500:400,whiteSpace:"nowrap"}},"📍 "+(groupByDept?"Groupé par dpt":"Grouper par dpt"))
-          ),
+          React.createElement("div",{style:{background:"#fff",borderRadius:16,boxShadow:"0 2px 12px rgba(20,40,80,.06)",border:"1px solid #eef1f6",padding:16,marginBottom:16}},
+          React.createElement("div",{style:{display:"flex",gap:10,flexWrap:"wrap",alignItems:"center",marginBottom:14}},
+            React.createElement("input",{value:search,onChange:function(e){setSearch(e.target.value);},placeholder:"🔍  Rechercher un lead (nom, téléphone, e-mail, ville, CP…)",style:Object.assign({},inp,{flex:"2 1 260px",padding:"11px 14px",borderRadius:10,fontSize:14,border:"1px solid #e3e8ef",background:"#f8fafc"})}),
+            React.createElement("div",{style:{display:"flex",alignItems:"center",gap:6,flex:"1 1 280px"}},
+              React.createElement("span",{style:{fontSize:12.5,color:"#6b7684"}},"Du"),
+              React.createElement("input",{type:"date",value:dateFrom,onChange:function(e){setDateFrom(e.target.value);},style:Object.assign({},inp,{flex:1,padding:"10px 10px",borderRadius:10,border:"1px solid #e3e8ef",background:"#f8fafc"})}),
+              React.createElement("span",{style:{fontSize:12.5,color:"#6b7684"}},"au"),
+              React.createElement("input",{type:"date",value:dateTo,onChange:function(e){setDateTo(e.target.value);},style:Object.assign({},inp,{flex:1,padding:"10px 10px",borderRadius:10,border:"1px solid #e3e8ef",background:"#f8fafc"})}),
+              (dateFrom||dateTo)&&React.createElement("button",{onClick:function(){setDateFrom("");setDateTo("");},style:Object.assign({},ghost2,{padding:"8px 10px"})},"✕")),
+            React.createElement("button",{onClick:function(){setGroupByDept(function(v){return!v;});},style:Object.assign({},ghost2,{borderColor:groupByDept?net.color:"#e3e8ef",background:groupByDept?net.light:"#fff",color:groupByDept?net.color:"#4a5565",whiteSpace:"nowrap"})},"📍 "+(groupByDept?"Groupé par dpt":"Grouper par dpt"))),
+          React.createElement("div",{style:{display:"flex",justifyContent:"flex-end",marginBottom:10}},React.createElement("button",{onClick:function(){exportCSV(myLeads,companyName);},style:ghost2},"⬇ Exporter CSV")),
+          mobFilterSel(filter,setFilter,getStatuses(companyId),typeof counts!=="undefined"?counts:null,net),
+          React.createElement("div",{className:"dl-chips",style:{display:"flex",gap:8,flexWrap:"wrap"}},
+            React.createElement("button",{onClick:function(){setFilter("tous");},style:pillM(filter==="tous",net.color,net.light)},"Tous ("+counts.tous+")"),
+            getStatuses(companyId).filter(function(x){return x.key!=="spam";}).map(function(x){return React.createElement("button",{key:x.key,onClick:function(){setFilter(x.key);},style:pillM(filter===x.key,x.color,x.bg)},x.label+" ("+(counts[x.key]||0)+")");}))),
           makeSubAdminTable(paginated,shown,page,net,selected,toggleAll,toggleSelect,commerciaux,setPanel,groupByDept,filter,counts,setFilter,search,setSearch,dateFrom,setDateFrom,dateTo,setDateTo,setGroupByDept,assignTarget,setAssignTarget,selectedCount,assign,assigning,setSelected,PAGE_SIZE,companyId),
           !groupByDept&&React.createElement(Pagination,{page:page,total:shown.length,pageSize:PAGE_SIZE,onChange:function(p){setPage(p);window.scrollTo(0,0);},color:net.color})
         ),
