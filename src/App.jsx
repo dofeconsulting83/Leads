@@ -2844,7 +2844,7 @@ export default function App(){
     React.createElement("style",null,DOFE_CSS),
     React.createElement("div",{style:{background:"#fff",borderRadius:18,padding:"22px 28px",boxShadow:"0 20px 60px rgba(0,0,0,.35)",animation:"dofePulse 2s ease-in-out infinite"}},React.createElement("img",{src:LOGO_SRC,alt:"SID",style:{display:"block",width:240,maxWidth:"65vw"}})),
     React.createElement("div",{style:{width:180,height:4,borderRadius:4,background:"rgba(255,255,255,.25)",overflow:"hidden"}},React.createElement("div",{style:{width:"40%",height:"100%",borderRadius:4,background:"#fff",animation:"dofeBar 1.2s ease-in-out infinite"}})),
-    React.createElement("div",{style:{color:"#fff",fontWeight:500,fontSize:14}},"Chargement de vos leads…"));
+    React.createElement("div",{style:{color:"#fff",fontWeight:500,fontSize:14}},"Connexion à votre espace…"));
   if(dbError)return React.createElement("div",{style:{minHeight:"100vh",display:"flex",alignItems:"center",justifyContent:"center",background:"var(--color-background-tertiary)",flexDirection:"column",gap:12,padding:24}},React.createElement("div",{style:{fontSize:28}},"⚠️"),React.createElement("div",{style:{fontWeight:500,color:"#A32D2D"}},"Erreur de connexion Supabase"),React.createElement("div",{style:{fontSize:12,color:"var(--color-text-secondary)"}},dbError));
   if(!session)return React.createElement(LoginScreen,{onLogin:handleLogin,companies:companies,mh76Commerciaux:mh76Commerciaux,mh30Commerciaux:mh30Commerciaux,mh83Commerciaux:mh83Commerciaux,atm52Commerciaux:atm52Commerciaux});
   if(session.role==="admin")return React.createElement(AdminView,{leads:leads,setLeads:setLeads,companies:companies,setCompanies:setCompanies,onLogout:handleLogout});
