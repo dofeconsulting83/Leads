@@ -2741,7 +2741,7 @@ function makeSubAdminView(companyId,companyName,network,tableName,dbTable){
         tab==="stats"&&React.createElement(LeadsStatsView,{company:{id:companyId,name:companyName,network:network},net:net}),
         tab==="commerciaux"&&React.createElement("div",null,
           React.createElement("div",{style:{background:"var(--color-background-primary)",borderRadius:10,border:"1px solid var(--color-border-tertiary)",padding:20,marginBottom:16}},
-            React.createElement("div",{style:{fontWeight:500,marginBottom:14}},"Créer un commercial"),
+            React.createElement("div",{style:{fontWeight:500,marginBottom:14}},"Créer un accès à un commercial"),
             React.createElement("div",{style:{display:"flex",gap:8,flexWrap:"wrap"}},
               React.createElement("input",{value:newNom,onChange:function(e){setNewNom(e.target.value);},placeholder:"Nom complet",style:Object.assign({},inp,{flex:2,minWidth:160})}),
               React.createElement("input",{value:newLogin,onChange:function(e){setNewLogin(e.target.value);},placeholder:"Login",style:Object.assign({},inp,{flex:1,minWidth:120})}),
