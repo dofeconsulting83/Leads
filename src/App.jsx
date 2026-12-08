@@ -2664,9 +2664,9 @@ function makeSubAdminView(companyId,companyName,network,tableName,dbTable){
     async function assign(){
       if(!assignTarget||selectedCount===0)return;
       var ids=Object.keys(selected).filter(function(id){return selected[id];});
-      var comm=commerciaux.find(function(c){return c.id===assignTarget;});if(!comm)return;
+      var none=assignTarget==="__none",comm=none?{nom:""}:commerciaux.find(function(c){return c.id===assignTarget;});if(!comm)return;
       setAssigning(true);
-      try{for(var i=0;i<ids.length;i++){await dbUpdate("leads","id=eq."+ids[i],{assigned_to:assignTarget});}setLeads(function(prev){return prev.map(function(l){return ids.indexOf(l.id)>=0?Object.assign({},l,{assignedTo:assignTarget}):l;});});setSelected({});setAssignTarget("");setMsg({type:"ok",text:"✓ "+ids.length+" lead"+(ids.length>1?"s":"")+" assigné"+(ids.length>1?"s":"")+" à "+comm.nom});}
+      try{for(var i=0;i<ids.length;i++){await dbUpdate("leads","id=eq."+ids[i],{assigned_to:none?null:assignTarget});}setLeads(function(prev){return prev.map(function(l){return ids.indexOf(l.id)>=0?Object.assign({},l,{assignedTo:none?null:assignTarget}):l;});});setSelected({});setAssignTarget("");setMsg({type:"ok",text:"✓ "+ids.length+" lead"+(ids.length>1?"s":"")+(none?" : attribution retirée":" assigné"+(ids.length>1?"s":"")+" à "+comm.nom)});}
       catch(e){setMsg({type:"error",text:"Erreur : "+e.message});}
       setAssigning(false);
     }
@@ -2714,8 +2714,8 @@ function makeSubAdminView(companyId,companyName,network,tableName,dbTable){
         tab==="leads"&&React.createElement("div",null,
           selectedCount>0&&React.createElement("div",{style:{background:net.light,border:"1px solid "+net.color,borderRadius:10,padding:"12px 16px",marginBottom:14,display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}},
             React.createElement("span",{style:{fontWeight:500,color:net.color,fontSize:13}},selectedCount+" lead"+(selectedCount>1?"s":"")+" sélectionné"+(selectedCount>1?"s":"")),
-            React.createElement("select",{value:assignTarget,onChange:function(e){setAssignTarget(e.target.value);},style:Object.assign({},inp,{flex:1,minWidth:160})},React.createElement("option",{value:""},"— Choisir un commercial —"),commerciaux.map(function(c){return React.createElement("option",{key:c.id,value:c.id},c.nom);})),
-            React.createElement("button",{onClick:assign,disabled:!assignTarget||assigning,style:{padding:"7px 16px",borderRadius:8,border:"none",background:assignTarget?net.color:"#ccc",color:"#fff",fontWeight:500,fontSize:13,cursor:assignTarget?"pointer":"not-allowed"}},assigning?"…":"✓ Assigner"),
+            React.createElement("select",{value:assignTarget,onChange:function(e){setAssignTarget(e.target.value);},style:Object.assign({},inp,{flex:1,minWidth:160})},React.createElement("option",{value:""},"— Choisir un commercial —"),React.createElement("option",{value:"__none"},"✕ Retirer l'attribution"),commerciaux.map(function(c){return React.createElement("option",{key:c.id,value:c.id},c.nom);})),
+            React.createElement("button",{onClick:assign,disabled:!assignTarget||assigning,style:{padding:"7px 16px",borderRadius:8,border:"none",background:assignTarget?net.color:"#ccc",color:"#fff",fontWeight:500,fontSize:13,cursor:assignTarget?"pointer":"not-allowed"}},assigning?"…":assignTarget==="__none"?"✓ Retirer":"✓ Assigner"),
             React.createElement("button",{onClick:function(){setSelected({});},style:{padding:"7px 12px",borderRadius:8,border:"1px solid var(--color-border-secondary)",background:"transparent",fontSize:12,cursor:"pointer",color:"var(--color-text-secondary)"}},"Annuler")
           ),
           React.createElement("div",{style:{background:"#fff",borderRadius:16,boxShadow:"0 2px 12px rgba(20,40,80,.06)",border:"1px solid #eef1f6",padding:16,marginBottom:16}},
